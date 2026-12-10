@@ -46,7 +46,7 @@
   </script>
 
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="css/style.css?v=2.1">
+  <link rel="stylesheet" href="css/style.css?v=2.2">
 </head>
 <body>
   <!-- On-Screen Diagnostics Banner -->
@@ -142,14 +142,15 @@
       <button id="btn-exit-immersion" class="btn-hud btn-exit-vr"><i class="fas fa-arrow-left"></i> Exit VR [Esc]</button>
     </div>
 
-    <!-- Graceful 2D Mode Diagnostic Banner (only shown if browser disabled WebGL) -->
+    <!-- Graceful Software-3D 360° Mode Banner (shown only if this browser pane disabled WebGL) -->
     <div id="webgl-fallback-banner" class="fallback-banner hidden">
       <div class="fallback-text">
-        <strong><i class="fas fa-triangle-exclamation"></i> 2D Interactive Observatory Mode (Browser WebGL Disabled)</strong>
-        <span>Your browser reported <code>GL_VENDOR = Disabled</code>. All 29 rigorous slides, Rigor Audits, narration, soundscapes, and 6 live 2D Holographic Scapes work right now! To unlock full 3D WebGL &amp; WebXR: open <code>chrome://settings/system</code> (or <code>edge://settings/system</code>), enable <em>"Use graphics acceleration when available"</em>, and relaunch.</span>
+        <strong><i class="fas fa-vr-cardboard"></i> Interactive Software-3D 360° Mode (This Browser Pane Disabled WebGL)</strong>
+        <span>This browser/embedded tab reported <code>GL_VENDOR = Disabled</code>. You can <strong>drag to look 360°</strong> across all 6 Full-Immersion Scapes (<code>[G]</code>) &amp; read all 29 audited slides right here — or open this URL in <strong>Chrome, Edge, Firefox, or a VR Headset</strong> (with graphics acceleration enabled) for full GPU 3D &amp; WebXR.</span>
       </div>
       <div class="fallback-actions">
-        <button id="btn-retry-webgl" class="btn-hud"><i class="fas fa-rotate-right"></i> Retry 3D</button>
+        <button id="btn-copy-url" class="btn-hud" style="border-color:#00f0ff;"><i class="fas fa-copy"></i> Copy URL</button>
+        <button id="btn-retry-webgl" class="btn-hud"><i class="fas fa-rotate-right"></i> Retry GPU</button>
         <button id="btn-dismiss-fallback" class="btn-close" title="Dismiss Notice">&times;</button>
       </div>
     </div>
@@ -277,6 +278,6 @@
   </div>
 
   <!-- Application Bootstrap -->
-  <script type="module" src="js/main.js?v=2.1"></script>
+  <script type="module" src="js/main.js?v=2.2"></script>
 </body>
 </html>

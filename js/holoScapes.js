@@ -1189,157 +1189,303 @@ export class HoloScapeManager {
 }
 
 /**
- * High-aesthetic 2D Canvas Live Scape Visualizer
- * Used automatically when a browser's WebGL context is disabled (GL_VENDOR = Disabled),
- * ensuring 100% crash-free interactive exploration of all 6 VR Scapes & 29 Rigorous Slides!
+ * True Interactive 360° Software-3D Canvas Projection Renderer
+ * Used automatically whenever a browser or embedded pane has WebGL disabled (GL_VENDOR = Disabled).
+ * Supports full 360° mouse-drag look-around (yaw/pitch) across all 6 Full-Immersion Scapes
+ * plus the Holographic Observatory overview so visitors NEVER get stuck on a flat static fallback!
  */
-export function render2DHoloScape(ctx, w, h, scapeId, t) {
+export function render2DHoloScape(ctx, w, h, scapeId, t, cam = { yaw: 0, pitch: 0.06 }, immersed = false) {
   const def = HOLO_SCAPES.find((s) => s.id === scapeId) || HOLO_SCAPES[0];
   const cx = w * 0.5;
-  const cy = h * 0.48;
+  const cy = h * 0.5;
+  const focal = Math.min(w, h) * 0.78;
+  const cosY = Math.cos(cam.yaw || 0);
+  const sinY = Math.sin(cam.yaw || 0);
+  const cosP = Math.cos(cam.pitch || 0);
+  const sinP = Math.sin(cam.pitch || 0);
 
-  // Deep cosmic gradient backdrop
-  const bg = ctx.createRadialGradient(cx, cy, 40, cx, cy, Math.max(w, h) * 0.72);
-  bg.addColorStop(0, '#0f1b38');
-  bg.addColorStop(0.55, '#070b1a');
-  bg.addColorStop(1, '#03040a');
+  // Full 3D perspective camera projection (world -> view -> 2D screen)
+  const project = (wx, wy, wz) => {
+    const rx = wx * cosY - wz * sinY;
+    const rz0 = wx * sinY + wz * cosY;
+    const ry = wy * cosP - rz0 * sinP;
+    const rz = wy * sinP + rz0 * cosP;
+    if (rz < 0.35) return null;
+    const scale = focal / rz;
+    return { x: cx + rx * scale, y: cy - ry * scale, z: rz, s: scale };
+  };
+
+  const drawSeg = (a, b, color, lw = 1.6, alpha = 0.85) => {
+    const p1 = project(a[0], a[1], a[2]);
+    const p2 = project(b[0], b[1], b[2]);
+    if (!p1 || !p2) return;
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = alpha;
+    ctx.lineWidth = lw;
+    ctx.beginPath();
+    ctx.moveTo(p1.x, p1.y);
+    ctx.lineTo(p2.x, p2.y);
+    ctx.stroke();
+  };
+
+  const draw3DRing = (cx0, cy0, cz0, radius, segs, rotX, rotY, rotZ, color, lw = 2.0, alpha = 0.8) => {
+    const cX = Math.cos(rotX), sX = Math.sin(rotX);
+    const cY = Math.cos(rotY), sY = Math.sin(rotY);
+    const cZ = Math.cos(rotZ), sZ = Math.sin(rotZ);
+    const pts = [];
+    for (let i = 0; i <= segs; i++) {
+      const a = (i / segs) * Math.PI * 2;
+      let x = Math.cos(a) * radius;
+      let y = Math.sin(a) * radius;
+      let z = 0;
+      // Rotate X -> Y -> Z
+      let y1 = y * cX - z * sX;
+      let z1 = y * sX + z * cX;
+      let x2 = x * cY + z1 * sY;
+      let z2 = -x * sY + z1 * cY;
+      let x3 = x2 * cZ - y1 * sZ;
+      let y3 = x2 * sZ + y1 * cZ;
+      pts.push(project(cx0 + x3, cy0 + y3, cz0 + z2));
+    }
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = alpha;
+    ctx.lineWidth = lw;
+    ctx.beginPath();
+    let started = false;
+    for (const p of pts) {
+      if (!p) { started = false; continue; }
+      if (!started) { ctx.moveTo(p.x, p.y); started = true; }
+      else ctx.lineTo(p.x, p.y);
+    }
+    ctx.stroke();
+  };
+
+  // 1. Deep Atmospheric 360° Sky Backdrop tinted per scape
+  const bgMap = {
+    prism: ['#0c1c3d', '#04091b', '#02040b'],
+    aquarium_bayes: ['#1a0b2e', '#080615', '#03020a'],
+    temple_omni: ['#160c34', '#070517', '#020209'],
+    metanoia: ['#241a0b', '#0b0912', '#040308'],
+    galactic_temple: ['#0d1c36', '#03060f', '#010207'],
+    omega_vortex: ['#062426', '#030b14', '#010408']
+  };
+  const pal = bgMap[def.id] || bgMap.prism;
+  const bg = ctx.createRadialGradient(cx, cy, 30, cx, cy, Math.max(w, h) * 0.78);
+  bg.addColorStop(0, pal[0]);
+  bg.addColorStop(0.55, pal[1]);
+  bg.addColorStop(1, pal[2]);
+  ctx.globalAlpha = 1;
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
 
-  // Perspective blueprint floor grid
-  ctx.save();
-  ctx.strokeStyle = 'rgba(0, 240, 255, 0.11)';
-  ctx.lineWidth = 1;
-  const horizon = h * 0.62;
-  for (let i = -10; i <= 10; i++) {
-    ctx.beginPath();
-    ctx.moveTo(cx + i * 38, horizon);
-    ctx.lineTo(cx + i * 210, h);
-    ctx.stroke();
-  }
-  for (let r = 1; r <= 7; r++) {
-    const y = horizon + Math.pow(r / 7, 1.8) * (h - horizon);
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(w, y);
-    ctx.stroke();
-  }
-  ctx.restore();
-
-  // Twinkling ambient stars
-  for (let i = 0; i < 95; i++) {
-    const sx = ((i * 197.3) % 1) * w;
-    const sy = ((i * 83.7) % 1) * (h * 0.66);
-    const alpha = 0.25 + 0.55 * Math.abs(Math.sin(t * 0.9 + i));
-    ctx.fillStyle = `rgba(180, 235, 255, ${alpha.toFixed(2)})`;
-    ctx.fillRect(sx, sy, i % 4 === 0 ? 2.5 : 1.5, i % 4 === 0 ? 2.5 : 1.5);
+  // 2. True 360° Spherical Starfield Dome (rotates smoothly as you drag!)
+  for (let i = 0; i < 240; i++) {
+    const theta = ((i * 2.39996) % (Math.PI * 2)) + t * 0.008;
+    const phi = Math.acos(1 - 2 * (((i * 0.6180339) % 1)));
+    const r = 42;
+    const p = project(
+      r * Math.sin(phi) * Math.cos(theta),
+      r * Math.cos(phi) + 4,
+      r * Math.sin(phi) * Math.sin(theta)
+    );
+    if (!p) continue;
+    const tw = 0.35 + 0.65 * Math.abs(Math.sin(t * 1.1 + i));
+    ctx.globalAlpha = tw;
+    ctx.fillStyle = i % 5 === 0 ? def.accentCss : (i % 3 === 0 ? '#ffe7a8' : '#cfefff');
+    const sz = Math.max(1.2, Math.min(3.4, p.s * 0.08));
+    ctx.fillRect(p.x, p.y, sz, sz);
   }
 
-  // Scape-specific live procedural hologram art
+  // 3. 3D Projected Observatory Deck Grid & Sea of Glass Horizon Rings
+  const deckY = -2.2;
+  for (let g = -14; g <= 14; g += 2.8) {
+    drawSeg([g, deckY, -16], [g, deckY, 16], def.accentCss, 1.0, 0.14);
+    drawSeg([-14, deckY, g], [14, deckY, g], def.accentCss, 1.0, 0.14);
+  }
+  draw3DRing(0, deckY + 0.05, 0, 5.2, 48, Math.PI / 2, 0, 0, '#00f0ff', 1.6, 0.35);
+  draw3DRing(0, deckY + 0.05, 0, 12.0, 64, Math.PI / 2, 0, 0, '#ffc400', 1.2, 0.22);
+
+  // 4. Full 360° Scape-Specific 3D Architecture & Volumetric Projections
   ctx.save();
   if (def.id === 'prism') {
-    const sz = Math.min(w, h) * 0.22;
-    // White incoming ray
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(cx - sz * 2.1, cy + 25);
-    ctx.lineTo(cx - sz * 0.45, cy - 5);
-    ctx.stroke();
-    // 7 Rainbow rays
+    // Towering 360° Crystal Cavern Pillars + Colossal Wireframe Golden Pyramid + 7-Band Rainbow Arcs
+    const cCols = ['#00f0ff', '#7c5cff', '#ff5cc8', '#38bdf8', '#ffd15c'];
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      const dist = 16 + (i % 3) * 3;
+      const bx = Math.cos(a) * dist;
+      const bz = Math.sin(a) * dist;
+      const topY = 4.5 + (i % 4) * 2.2;
+      const col = cCols[i % cCols.length];
+      drawSeg([bx - 0.7, deckY, bz], [bx, topY, bz], col, 2.0, 0.55);
+      drawSeg([bx + 0.7, deckY, bz], [bx, topY, bz], col, 2.0, 0.55);
+      drawSeg([bx, deckY, bz - 0.7], [bx, topY, bz], col, 1.5, 0.45);
+    }
+    // Central Rotating Golden Wireframe Pyramid Prism
+    const r = 3.2;
+    const baseY = -0.6;
+    const apex = [0, 3.8, 10.5];
+    const verts = [];
+    for (let i = 0; i < 4; i++) {
+      const a = t * 0.35 + (i / 4) * Math.PI * 2;
+      verts.push([Math.cos(a) * r, baseY, 10.5 + Math.sin(a) * r]);
+    }
+    verts.forEach((v, i) => {
+      drawSeg(v, apex, '#ffd15c', 2.8, 0.92);
+      drawSeg(v, verts[(i + 1) % 4], '#ffd15c', 2.2, 0.8);
+    });
+    // White incoming ray & 7 rainbow dispersed rays in 3D space
+    drawSeg([-9.5, 1.2, 10.5], [-1.4, 1.5, 10.5], '#ffffff', 3.5, 0.95);
     ['#ff3355', '#ff8800', '#ffdd00', '#00ff88', '#00e5ff', '#4f7cff', '#c06bff'].forEach((c, i) => {
-      ctx.strokeStyle = c;
-      ctx.lineWidth = 3.5;
-      ctx.beginPath();
-      ctx.moveTo(cx + sz * 0.4, cy - 5);
-      ctx.lineTo(cx + sz * 2.3, cy - 75 + i * 26 + Math.sin(t * 2 + i) * 5);
-      ctx.stroke();
+      const spread = (i - 3) * 0.65;
+      drawSeg([1.4, 1.5, 10.5], [10.5, 1.6 + spread + Math.sin(t * 2 + i) * 0.2, 10.5 + spread * 0.4], c, 2.8, 0.9);
+      draw3DRing(0, -1.0, 0, 14 + i * 0.9, 56, 0.15, (i - 3) * 0.1, 0, c, 1.6, 0.42);
     });
-    // Wireframe golden pyramid
-    ctx.strokeStyle = '#ffd15c';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(cx, cy - sz);
-    ctx.lineTo(cx - sz * 0.95, cy + sz * 0.72);
-    ctx.lineTo(cx + sz * 0.95, cy + sz * 0.72);
-    ctx.closePath();
-    ctx.stroke();
   } else if (def.id === 'aquarium_bayes') {
-    // Rotating neon gyroscope rings
-    ['#ff2a9d', '#00f0ff', '#80ff33'].forEach((c, i) => {
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(t * (0.35 + i * 0.12) * (i % 2 === 0 ? 1 : -1));
-      ctx.strokeStyle = c;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, 175 + i * 22, 68 + i * 16, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
+    // Dark Stone Cathedral Colonnade + Colossal Rotating Neon Pink/Cyan/Lime Gyroscope Rings (Video 09:05!)
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const px = Math.cos(a) * 16;
+      const pz = Math.sin(a) * 16;
+      const col = i % 2 === 0 ? '#00f0ff' : '#ff2a9d';
+      drawSeg([px, deckY, pz], [px, 11, pz], '#293454', 4.5, 0.65);
+      drawSeg([px, 11, pz], [Math.cos(a + Math.PI / 6) * 16, 11, Math.sin(a + Math.PI / 6) * 16], col, 1.8, 0.45);
+    }
+    // 5 Towering Rotating Neon Gyroscope Toruses
+    const gyroCfg = [
+      { r: 7.5, c: '#ff2a9d', rx: t * 0.45, ry: t * 0.3, rz: 0.4 },
+      { r: 8.6, c: '#00f0ff', rx: -t * 0.35 + 0.8, ry: t * 0.5, rz: -0.3 },
+      { r: 6.4, c: '#80ff33', rx: t * 0.6, ry: -t * 0.4 + 1.1, rz: 0.9 },
+      { r: 9.8, c: '#ff2a9d', rx: 0.3, ry: t * 0.25, rz: t * 0.35 },
+      { r: 5.2, c: '#00f0ff', rx: -0.7, ry: -t * 0.55, rz: 0.2 }
+    ];
+    gyroCfg.forEach((g) => draw3DRing(0, 2.2, 12.0, g.r, 56, g.rx, g.ry, g.rz, g.c, 2.8, 0.85));
+    // Glowing Neon Aquarium Wireframe Tank floating at center
+    const bx = 2.6, by = 1.6, bz = 1.5, cz = 10.5;
+    const corners = [
+      [-bx, -by, cz - bz], [bx, -by, cz - bz], [bx, by, cz - bz], [-bx, by, cz - bz],
+      [-bx, -by, cz + bz], [bx, -by, cz + bz], [bx, by, cz + bz], [-bx, by, cz + bz]
+    ];
+    [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]].forEach(([u,v]) => {
+      drawSeg(corners[u], corners[v], '#00f0ff', 2.2, 0.92);
     });
-    ctx.strokeStyle = '#00f0ff';
-    ctx.lineWidth = 2.5;
-    ctx.strokeRect(cx - 115, cy - 72, 230, 144);
   } else if (def.id === 'temple_omni') {
-    // Flower of Life + Wave vs Particle
-    ctx.strokeStyle = '#00f0ff';
-    ctx.lineWidth = 2;
+    // Megalithic Temple Ruins + Giant Overhead Neon Cyan Flower of Life + Split Wave (Cyan) vs Particle (Gold) Corridor
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      const rx = Math.cos(a) * 15, rz = Math.sin(a) * 15;
+      drawSeg([rx, deckY, rz], [rx, 7.5 + (i % 3) * 2, rz], '#3a3466', 4.0, 0.65);
+    }
+    // Overhead Rotating Flower of Life
+    draw3DRing(0, 6.2, 11, 3.2, 42, 0.35, t * 0.25, 0, '#00f0ff', 2.2, 0.85);
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2 + t * 0.25;
-      ctx.beginPath();
-      ctx.arc(cx + Math.cos(a) * 58, cy + Math.sin(a) * 58, 58, 0, Math.PI * 2);
-      ctx.stroke();
+      draw3DRing(Math.cos(a) * 2.2, 6.2 + Math.sin(a) * 1.4, 11, 2.4, 36, 0.35, 0, 0, '#00f0ff', 1.8, 0.72);
     }
-    ctx.strokeStyle = '#b26bff';
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.arc(cx, cy, 138, 0, Math.PI * 2);
-    ctx.stroke();
+    draw3DRing(0, 6.2, 11, 6.4, 64, 0.35, -t * 0.18, 0.2, '#b26bff', 2.6, 0.82);
+    // Split Wave (Cyan left) & Particle (Gold right) 3D sine ribbons
+    for (let i = 0; i < 36; i++) {
+      const z1 = 2 + i * 0.55;
+      const z2 = z1 + 0.55;
+      drawSeg(
+        [-5.2, 1.0 + Math.sin(i * 0.45 + t * 2.4) * 1.6, z1],
+        [-5.2, 1.0 + Math.sin((i + 1) * 0.45 + t * 2.4) * 1.6, z2],
+        '#00f0ff', 3.0, 0.9
+      );
+      drawSeg(
+        [5.2, 1.0 + Math.cos(i * 0.65 - t * 2.8) * 1.3, z1],
+        [5.2, 1.0 + Math.cos((i + 1) * 0.65 - t * 2.8) * 1.3, z2],
+        '#ffc400', 3.0, 0.9
+      );
+    }
   } else if (def.id === 'metanoia') {
-    // Golden 5-node mandala
-    ctx.strokeStyle = '#ffc400';
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.arc(cx, cy, 132, 0, Math.PI * 2);
-    ctx.stroke();
-    const cols = ['#ffc400', '#00f0ff', '#00ff88', '#b26bff', '#ff8844'];
+    // Golden 5-Step Cognitive Renewal Mandala & Orbital Neural Sanctuary
+    draw3DRing(0, 2.6, 11.5, 5.4, 64, 0.18, t * 0.22, 0, '#ffc400', 2.8, 0.88);
+    draw3DRing(0, 2.6, 11.5, 7.2, 64, -0.25, -t * 0.15, 0.3, '#00f0ff', 1.8, 0.55);
+    draw3DRing(0, 7.5, 0, 14.0, 72, Math.PI / 2, 0, t * 0.08, '#ffc400', 2.0, 0.45);
+    const nCols = ['#ffc400', '#00f0ff', '#00ff88', '#b26bff', '#ff8844'];
+    const labels = ['1. GATHER', '2. REFLECT', '3. WRITE', '4. RECHECK', '5. REACH'];
     for (let i = 0; i < 5; i++) {
-      const a = (i / 5) * Math.PI * 2 + t * 0.3;
-      const nx = cx + Math.cos(a) * 132;
-      const ny = cy + Math.sin(a) * 132;
-      ctx.fillStyle = cols[i];
-      ctx.beginPath();
-      ctx.arc(nx, ny, 14, 0, Math.PI * 2);
-      ctx.fill();
+      const a = (i / 5) * Math.PI * 2 + t * 0.32;
+      const nx = Math.cos(a) * 5.4;
+      const ny = 2.6 + Math.sin(a) * 5.4;
+      const p = project(nx, ny, 11.5);
+      if (p) {
+        ctx.globalAlpha = 0.92;
+        ctx.fillStyle = nCols[i];
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, Math.max(8, p.s * 0.32), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 12px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(labels[i], p.x, p.y - Math.max(14, p.s * 0.45));
+      }
     }
   } else if (def.id === 'galactic_temple') {
-    // Edge-on galactic disc + golden core
-    const g = ctx.createRadialGradient(cx, cy, 6, cx, cy, 220);
-    g.addColorStop(0, 'rgba(255, 240, 190, 0.95)');
-    g.addColorStop(0.3, 'rgba(255, 175, 70, 0.45)');
-    g.addColorStop(1, 'rgba(56, 189, 248, 0)');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, 280, 48, -0.14, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.6)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(cx, cy, 150, 0, Math.PI * 2);
-    ctx.stroke();
-  } else {
-    // Omega Point Vortex concentric rings
-    const cols = ['#ff8833', '#00ff88', '#00f0ff', '#b26bff', '#ffd75e'];
-    for (let i = 0; i < 9; i++) {
-      const rad = 28 + ((i * 28 + t * 36) % 240);
-      ctx.strokeStyle = cols[i % cols.length];
-      ctx.globalAlpha = Math.max(0.15, 1 - rad / 260);
-      ctx.lineWidth = 2.5;
+    // Full 360° Edge-On Milky Way Galactic Plane + Blazing Sagittarius A* Core
+    const core = project(0, 2.8, 18.0);
+    if (core) {
+      const g = ctx.createRadialGradient(core.x, core.y, 4, core.x, core.y, Math.max(80, core.s * 6.5));
+      g.addColorStop(0, 'rgba(255, 246, 200, 0.98)');
+      g.addColorStop(0.28, 'rgba(255, 178, 68, 0.55)');
+      g.addColorStop(0.65, 'rgba(56, 189, 248, 0.16)');
+      g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.arc(cx, cy, rad, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.ellipse(core.x, core.y, core.s * 12, core.s * 2.5, -0.14, 0, Math.PI * 2);
+      ctx.fill();
     }
-    ctx.globalAlpha = 1;
+    for (let i = 0; i < 420; i++) {
+      const a = (i / 420) * Math.PI * 2 + t * 0.02;
+      const r = 14 + (i % 13) * 1.4;
+      const spread = (((i * 73) % 100) / 100 - 0.5) * 2.8;
+      const p = project(Math.cos(a) * r, 2.6 + spread + Math.sin(a) * 2.4, Math.sin(a) * r);
+      if (!p) continue;
+      ctx.globalAlpha = 0.78;
+      ctx.fillStyle = i % 3 === 0 ? '#ffd782' : '#7dd3fc';
+      ctx.fillRect(p.x, p.y, 2.4, 2.4);
+    }
+    draw3DRing(0, 2.6, 14, 7.2, 64, 0.25, 0, 0, '#38bdf8', 1.8, 0.6);
+  } else {
+    // Omega Point Evolutionary Convergence Vortex Tunnel (Geosphere -> Biosphere -> Noosphere -> Omega)
+    const stageCols = ['#ff8833', '#00ff88', '#00f0ff', '#38bdf8', '#b26bff', '#ffd75e'];
+    for (let i = 0; i < 14; i++) {
+      const phase = ((i * 2.4 - t * 2.2) % 33.6 + 33.6) % 33.6;
+      const z = 3.0 + phase;
+      const rad = Math.max(1.8, 9.2 - phase * 0.22);
+      const col = stageCols[Math.min(Math.floor(phase / 5.6), stageCols.length - 1)];
+      draw3DRing(0, 2.0 + phase * 0.06, z, rad, 56, 0, 0, t * 0.25 * (i % 2 === 0 ? 1 : -1), col, 2.6, Math.max(0.2, 1 - phase / 36));
+    }
+    const omega = project(0, 3.8, 34);
+    if (omega) {
+      const og = ctx.createRadialGradient(omega.x, omega.y, 4, omega.x, omega.y, 90);
+      og.addColorStop(0, 'rgba(255, 248, 198, 0.98)');
+      og.addColorStop(0.4, 'rgba(0, 255, 136, 0.35)');
+      og.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = og;
+      ctx.beginPath();
+      ctx.arc(omega.x, omega.y, 90, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
   ctx.restore();
+
+  // Subtle interactive 360° drag hint at bottom center above presets when immersed
+  ctx.save();
+  ctx.globalAlpha = 0.72;
+  ctx.fillStyle = '#9cc6f0';
+  ctx.font = '12px Consolas, monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText(
+    immersed
+      ? `SOFTWARE 3D 360° IMMERSION: ${def.title.toUpperCase()}  •  DRAG TO LOOK 360°  •  [G] SWITCH SCAPE  •  [R] SLIDES`
+      : `SOFTWARE 3D PREVIEW: ${def.title.toUpperCase()}  •  DRAG TO LOOK 360°  •  CLICK [VR SCAPES (G)] OR ANY BOOTH BELOW`,
+    cx,
+    h - 154
+  );
+  ctx.restore();
 }
+

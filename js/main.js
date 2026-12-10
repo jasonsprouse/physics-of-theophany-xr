@@ -31,15 +31,17 @@ function createSafeWebGLRenderer(forceFallback2D = false) {
   } catch (e1) {
     console.warn('WebGL Tier 1 failed, trying default/software-tolerant fallback:', e1?.message || e1);
   }
-  // Tier 2: Software-tolerant, no antialias
-  try {
-    return new THREE.WebGLRenderer({
-      antialias: false,
-      powerPreference: 'default',
-      failIfMajorPerformanceCaveat: false
-    });
-  } catch (e2) {
-    console.warn('WebGL Tier 2 failed, attempting explicit canvas context:', e2?.message || e2);
+  // Tier 2: Software-tolerant, default/low-power, no antialias
+  for (const pref of ['default', 'low-power']) {
+    try {
+      return new THREE.WebGLRenderer({
+        antialias: false,
+        powerPreference: pref,
+        failIfMajorPerformanceCaveat: false
+      });
+    } catch (e2) {
+      console.warn(`WebGL Tier 2 (${pref}) failed:`, e2?.message || e2);
+    }
   }
   // Tier 3: Manual webgl2 / webgl / experimental-webgl context
   const canvas = document.createElement('canvas');
@@ -61,7 +63,9 @@ class TheophanyApp {
     this.activeReaderBooth = null;
     this.lastUnlockTime = 0;
     this.isFallback2D = false;
-    this.fallback2DScapeId = 'prism';
+    this.fallback2DScapeId = 'omega_vortex';
+    this.fallback2DImmersed = true;
+    this.fallbackCam = { yaw: 0, pitch: 0.06 };
     this.fallbackBooths = [];
 
     // Camera yaw/pitch for smooth drag-look when pointer isn't locked
@@ -152,10 +156,34 @@ class TheophanyApp {
     canvas.id = 'fallback-2d-canvas';
     canvas.width = window.innerWidth;
     canvas.height = window.innerHeight;
-    canvas.style.cssText = 'width:100%;height:100%;display:block;';
+    canvas.style.cssText = 'width:100%;height:100%;display:block;cursor:grab;';
     this.container.appendChild(canvas);
     this.fallbackCanvas = canvas;
     this.fallbackCtx = canvas.getContext('2d');
+
+    // Full 360° mouse-drag look-around in Software-3D mode!
+    let dragging2D = false;
+    let lastX = 0;
+    let lastY = 0;
+    canvas.addEventListener('pointerdown', (e) => {
+      dragging2D = true;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      canvas.style.cursor = 'grabbing';
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!dragging2D) return;
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      this.fallbackCam.yaw -= dx * 0.0055;
+      this.fallbackCam.pitch = Math.max(-0.85, Math.min(0.85, this.fallbackCam.pitch - dy * 0.0042));
+    });
+    window.addEventListener('pointerup', () => {
+      dragging2D = false;
+      canvas.style.cursor = 'grab';
+    });
 
     // Lightweight Booth state mirrors so 100% of slides, Rigor Audits, Sources & Narration work identically!
     this.synth = typeof window !== 'undefined' && 'speechSynthesis' in window ? window.speechSynthesis : null;
@@ -168,13 +196,17 @@ class TheophanyApp {
       narrating: false
     }));
 
-    // Display friendly non-blocking diagnostic banner with 1-click Chrome/Edge instructions
+    // Display friendly non-blocking diagnostic banner with 1-click Copy URL & Chrome/Edge instructions
     document.getElementById('webgl-fallback-banner')?.classList.remove('hidden');
 
-    // Keyboard shortcuts in 2D mode
+    // Keyboard shortcuts + arrow-key 360° camera orbit in Software-3D mode
     document.addEventListener('keydown', (e) => {
       const readerOpen = !document.getElementById('reader-modal')?.classList.contains('hidden');
-      if (e.code === 'Escape' && readerOpen) { this.closeReader(); return; }
+      if (e.code === 'Escape') {
+        if (readerOpen) { this.closeReader(); return; }
+        this.toggleScapesDrawer(false);
+        return;
+      }
       if (e.code === 'KeyG') { this.toggleScapesDrawer(); return; }
       if (e.code === 'KeyR') {
         if (readerOpen) this.closeReader();
@@ -183,6 +215,10 @@ class TheophanyApp {
       else if (e.code === 'KeyC') this.commandTargetBooth('next');
       else if (e.code === 'KeyB') this.commandTargetBooth('view');
       else if (e.code === 'KeyX') this.commandTargetBooth('toggle');
+      else if (!readerOpen && (e.code === 'ArrowLeft' || e.code === 'KeyA')) this.fallbackCam.yaw += 0.14;
+      else if (!readerOpen && (e.code === 'ArrowRight' || e.code === 'KeyD')) this.fallbackCam.yaw -= 0.14;
+      else if (!readerOpen && (e.code === 'ArrowUp' || e.code === 'KeyW')) this.fallbackCam.pitch = Math.min(0.85, this.fallbackCam.pitch + 0.1);
+      else if (!readerOpen && (e.code === 'ArrowDown' || e.code === 'KeyS')) this.fallbackCam.pitch = Math.max(-0.85, this.fallbackCam.pitch - 0.1);
     });
   }
 
@@ -470,14 +506,17 @@ class TheophanyApp {
       if (this.isFallback2D) {
         const parts = action.split(':');
         if (parts[1] === 'exit') {
+          this.fallback2DImmersed = false;
           this.updateImmersionUI(null);
-          this.showNotification('Returned to Default Hologram View');
+          this.showNotification('Returned to Software-3D Observatory Preview');
         } else if (parts[1] && parts[1] !== 'all_on' && parts[1] !== 'all_off') {
           this.fallback2DScapeId = parts[1];
+          this.fallback2DImmersed = parts[2] === 'immerse';
+          this.fallbackCam = { yaw: 0, pitch: 0.06 };
           const sc = HOLO_SCAPES.find((s) => s.id === parts[1]);
           if (sc) {
-            this.updateImmersionUI(parts[2] === 'immerse' ? sc : null);
-            this.showNotification(`2D Holographic Scape: ${sc.title}`);
+            this.updateImmersionUI(this.fallback2DImmersed ? sc : null);
+            this.showNotification(`360° Software-3D Scape: ${sc.title} — Drag to Look Around!`);
           }
         }
         return;
@@ -660,6 +699,7 @@ class TheophanyApp {
         document.getElementById('immersion-title').textContent = scapeDef.title;
         document.getElementById('immersion-note').textContent = scapeDef.rigorNote;
         banner.classList.remove('hidden');
+        document.getElementById('webgl-fallback-banner')?.classList.add('hidden');
       } else {
         banner.classList.add('hidden');
       }
@@ -808,7 +848,7 @@ class TheophanyApp {
       this.audioManager.resumeAudioContext();
       this.docent?.unlockVoice();
       if (this.isFallback2D) {
-        this.openReader(this.fallbackBooths[0]);
+        this.showNotification('Software 3D 360° Mode — Drag to look around, press [G] for all 6 VR Scapes, or click any Booth!');
       } else {
         this.showNotification('Welcome! Explore Booths, click glowing Holo-Scapes, or press [G] for Full 360° VR.');
       }
@@ -835,6 +875,15 @@ class TheophanyApp {
     });
     document.getElementById('btn-exit-immersion')?.addEventListener('click', () => this.handleAction('holo:exit'));
 
+    document.getElementById('btn-copy-url')?.addEventListener('click', async () => {
+      const url = window.location.href;
+      try {
+        await navigator.clipboard.writeText(url);
+        this.showNotification('Live URL copied — paste into Chrome, Edge, Firefox, or Quest Browser for full GPU WebXR!');
+      } catch (e) {
+        this.showNotification(`Open in external browser: ${url}`);
+      }
+    });
     document.getElementById('btn-retry-webgl')?.addEventListener('click', () => window.location.reload());
     document.getElementById('btn-dismiss-fallback')?.addEventListener('click', () => {
       document.getElementById('webgl-fallback-banner')?.classList.add('hidden');
@@ -1021,7 +1070,9 @@ class TheophanyApp {
             this.fallbackCanvas.width,
             this.fallbackCanvas.height,
             this.fallback2DScapeId,
-            t
+            t,
+            this.fallbackCam,
+            this.fallback2DImmersed
           );
         }
         requestAnimationFrame(loop2D);
