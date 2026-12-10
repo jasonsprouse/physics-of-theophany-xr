@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.agents/
+qa/
+.env
+.DS_Store
+Thumbs.db

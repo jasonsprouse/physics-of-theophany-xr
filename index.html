@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>The Physics of Theophany | Rigorous Edition XR Observatory</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23050915'/%3E%3Cpolygon points='32,8 56,52 8,52' fill='none' stroke='%23ffd15c' stroke-width='4'/%3E%3Ccircle cx='32' cy='36' r='6' fill='%2300f0ff'/%3E%3C/svg%3E">
+
+  <!-- Visual Error Overlay for instant on-screen diagnostics -->
+  <script>
+    window.addEventListener('error', function(e) {
+      if (e.filename && e.filename.indexOf('extension://') >= 0) return;
+      console.error(e);
+      var box = document.getElementById('debug-error-box');
+      if (box) {
+        box.style.display = 'block';
+        box.textContent += '[Runtime Error] ' + (e.message || e) + '\nFile: ' + (e.filename || '') + ' : ' + (e.lineno || '') + '\n\n';
+      }
+    });
+    window.addEventListener('unhandledrejection', function(e) {
+      var reason = e.reason;
+      var name = reason && reason.name ? String(reason.name) : '';
+      var stack = reason ? String(reason.stack || reason.message || reason) : String(e);
+      if (stack.indexOf('extension://') >= 0) return;
+      if (name === 'SecurityError' || /pointer\s*lock|exited the lock/i.test(stack)) {
+        if (e.preventDefault) e.preventDefault();
+        return;
+      }
+      console.error(e);
+      var box = document.getElementById('debug-error-box');
+      if (box) {
+        box.style.display = 'block';
+        box.textContent += '[Promise Error] ' + stack + '\n\n';
+      }
+    });
+  </script>
+
+  <!-- Three.js 0.160.0 Import Map (matching gfp-investor-xr architecture) -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="css/style.css?v=2.1">
+</head>
+<body>
+  <!-- On-Screen Diagnostics Banner -->
+  <div id="debug-error-box" style="display:none; position:fixed; top:12px; left:12px; right:12px; max-height:40vh; overflow:auto; background:rgba(220,20,60,0.95); color:#fff; padding:16px; border-radius:10px; z-index:999999; font-family:Consolas,monospace; font-size:13px; line-height:1.5; border:2px solid #fff; box-shadow:0 0 25px rgba(255,0,0,0.8); user-select:text;">
+    <div style="font-weight:bold; margin-bottom:8px; border-bottom:1px solid rgba(255,255,255,0.4); padding-bottom:4px;">
+      SYSTEM DIAGNOSTICS LOG:
+    </div>
+  </div>
+
+  <!-- 3D WebGL / WebXR Canvas Container -->
+  <div id="canvas-container"></div>
+
+  <!-- Desktop First-Person Crosshair -->
+  <div id="reticle"></div>
+
+  <!-- Hover Tooltip for 3D Interactive Controls -->
+  <div id="hover-tooltip"></div>
+
+  <!-- Slide Reader & Rigor Audit Modal (2D High-Legibility Drawer) -->
+  <div id="reader-modal" class="reader-modal hidden" role="dialog" aria-modal="true" aria-labelledby="reader-title">
+    <div class="reader-card">
+      <div class="reader-header">
+        <div>
+          <div id="reader-kicker" class="reader-kicker">BOOTH 01 • SLIDE 01</div>
+          <h2 id="reader-title">Slide Title</h2>
+        </div>
+        <div class="reader-header-right">
+          <span id="reader-epistemic" class="epistemic-pill">PHENOMENOLOGICAL PROMPT</span>
+          <button id="btn-close-reader" class="btn-close" title="Close Reader [Esc]">&times;</button>
+        </div>
+      </div>
+      <div class="reader-tabs">
+        <button class="reader-tab active" data-mode="slide"><i class="fas fa-chalkboard"></i> Rigorous Argument</button>
+        <button class="reader-tab" data-mode="audit"><i class="fas fa-scale-balanced"></i> Rigor Audit (Before &rarr; After)</button>
+        <button class="reader-tab" data-mode="sources"><i class="fas fa-book-open"></i> Audited Sources &amp; Transcript</button>
+      </div>
+      <div id="reader-body" class="reader-body"></div>
+      <div class="reader-footer">
+        <div class="reader-nav-group">
+          <button id="reader-prev" class="btn-hud"><i class="fas fa-chevron-left"></i> Prev Slide [Z]</button>
+          <button id="reader-narrate" class="btn-hud"><i class="fas fa-volume-high"></i> Narrate [X]</button>
+          <button id="reader-next" class="btn-hud">Next Slide [C] <i class="fas fa-chevron-right"></i></button>
+          <button id="reader-launch-scape" class="btn-hud btn-scape-launch hidden"><i class="fas fa-cubes"></i> Enter VR Scape</button>
+        </div>
+        <span id="reader-progress" class="reader-progress">Slide 1 of 6</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cyberpunk / Celestial Glassmorphism HUD -->
+  <div id="hud-overlay">
+    <!-- Top Bar -->
+    <header class="hud-header">
+      <div class="brand">
+        <div class="logo-badge">GFP THEOPHANY XR</div>
+        <div class="brand-title">
+          <h1>THE PHYSICS OF THEOPHANY &bull; RIGOROUS EDITION</h1>
+          <span class="brand-sub">
+            <i class="fas fa-compass"></i> Comparative Religion &bull; Post-Classical Physics &bull; Biology &bull; Ethics
+            <span class="grade-pill">D+ &rarr; A- RIGOR UPGRADE</span>
+          </span>
+        </div>
+      </div>
+      <div class="hud-actions">
+        <button id="btn-docent-tour" class="btn-hud" title="Start or stop Docent Lux guided tour [T]">
+          <i class="fas fa-person-walking"></i> Tour [T]
+        </button>
+        <button id="btn-holo-scapes" class="btn-hud btn-holo-accent" title="Open Holographic Pop-Ups & 360° Full-Immersion VR Scapes [G]">
+          <i class="fas fa-vr-cardboard"></i> VR Scapes [G]
+        </button>
+        <button id="btn-open-reader" class="btn-hud" title="Open 2D high-legibility Slide & Rigor Audit Reader [R]">
+          <i class="fas fa-book-open-reader"></i> Reader [R]
+        </button>
+        <button id="btn-mode" class="btn-hud" title="Cycle main observatory screen display">
+          <i class="fas fa-sliders-h"></i> Screen
+        </button>
+        <button id="btn-walk-lock" class="btn-hud" title="Toggle First-Person Mouse-Look Walk Mode">
+          <i class="fas fa-crosshairs"></i> Walk
+        </button>
+        <button id="btn-help" class="btn-hud" title="Show Controls & Epistemic Guide">
+          <i class="fas fa-circle-question"></i> Guide
+        </button>
+      </div>
+    </header>
+
+    <!-- Full-Immersion 360° VR Scape Banner -->
+    <div id="immersion-banner" class="immersion-banner hidden">
+      <div class="immersion-meta">
+        <span class="immersion-tag"><i class="fas fa-globe"></i> 360° FULL IMMERSION</span>
+        <strong id="immersion-title">Omega Point Convergence</strong>
+        <span id="immersion-note" class="immersion-note"></span>
+      </div>
+      <button id="btn-exit-immersion" class="btn-hud btn-exit-vr"><i class="fas fa-arrow-left"></i> Exit VR [Esc]</button>
+    </div>
+
+    <!-- Graceful 2D Mode Diagnostic Banner (only shown if browser disabled WebGL) -->
+    <div id="webgl-fallback-banner" class="fallback-banner hidden">
+      <div class="fallback-text">
+        <strong><i class="fas fa-triangle-exclamation"></i> 2D Interactive Observatory Mode (Browser WebGL Disabled)</strong>
+        <span>Your browser reported <code>GL_VENDOR = Disabled</code>. All 29 rigorous slides, Rigor Audits, narration, soundscapes, and 6 live 2D Holographic Scapes work right now! To unlock full 3D WebGL &amp; WebXR: open <code>chrome://settings/system</code> (or <code>edge://settings/system</code>), enable <em>"Use graphics acceleration when available"</em>, and relaunch.</span>
+      </div>
+      <div class="fallback-actions">
+        <button id="btn-retry-webgl" class="btn-hud"><i class="fas fa-rotate-right"></i> Retry 3D</button>
+        <button id="btn-dismiss-fallback" class="btn-close" title="Dismiss Notice">&times;</button>
+      </div>
+    </div>
+
+    <!-- Holographic Pop-Ups & 360° Full-Immersion VR Scapes Drawer -->
+    <div id="scapes-drawer" class="scapes-drawer hidden">
+      <div class="scapes-header">
+        <div>
+          <h3><i class="fas fa-cubes"></i> HOLO-SCAPES &amp; FULL VR</h3>
+          <span class="scapes-sub">Video &amp; Deck Background Scapes &bull; Pop-Up or Step Inside 360°</span>
+        </div>
+        <button id="btn-close-scapes" class="btn-close" title="Close [G]">&times;</button>
+      </div>
+      <div class="scapes-toolbar">
+        <button id="btn-popup-all" class="btn-hud"><i class="fas fa-wand-magic-sparkles"></i> Pop-Up All 6</button>
+        <button id="btn-fold-all" class="btn-hud"><i class="fas fa-compress"></i> Fold All</button>
+        <button id="btn-drawer-exit-vr" class="btn-hud btn-exit-vr"><i class="fas fa-house"></i> Default Sky</button>
+      </div>
+      <div id="scapes-list" class="scapes-list"></div>
+    </div>
+
+    <!-- Soundscape Drawer -->
+    <div id="playlist-drawer" class="playlist-drawer hidden">
+      <div class="playlist-header">
+        <h3>GENERATIVE SACRED SOUNDSCAPES</h3>
+        <button id="btn-close-playlist" class="btn-close">&times;</button>
+      </div>
+      <div id="playlist-items" class="playlist-items"></div>
+    </div>
+
+    <!-- Bottom Controls & Teleport Presets -->
+    <div class="hud-bottom">
+      <!-- Ambient Soundscape Player Card -->
+      <div class="player-card">
+        <div class="track-info">
+          <div class="track-thumbnail" id="track-thumb-box">
+            <i class="fas fa-wave-square"></i>
+          </div>
+          <div class="track-texts">
+            <div id="track-badge" class="track-badge">Generative Web Audio</div>
+            <div id="track-title" class="track-title">Sea of Glass (Harmonic Drone)</div>
+            <div class="track-artist">Zero-Dependency Ambient Synth &bull; Ducks for Narration</div>
+          </div>
+        </div>
+        <div class="player-controls">
+          <div class="playback-buttons">
+            <button id="btn-prev" class="btn-ctrl" title="Previous Soundscape [P]">
+              <i class="fas fa-backward-step"></i>
+            </button>
+            <button id="btn-play" class="btn-ctrl play-btn" title="Play / Pause Soundscape">
+              <i class="fas fa-play"></i>
+            </button>
+            <button id="btn-next" class="btn-ctrl" title="Next Soundscape [N]">
+              <i class="fas fa-forward-step"></i>
+            </button>
+            <button id="btn-playlist-toggle" class="btn-ctrl" title="Choose Soundscape">
+              <i class="fas fa-list-ul"></i>
+            </button>
+          </div>
+          <div class="volume-container">
+            <i class="fas fa-volume-high"></i>
+            <input type="range" id="volume-slider" class="volume-slider" min="0" max="100" value="55">
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Spatial Teleport Presets -->
+      <div class="preset-panel">
+        <span><i class="fas fa-location-dot"></i> Observatory Zones &amp; Booths</span>
+        <div class="preset-buttons">
+          <button class="btn-preset active" data-view="observatory">Overview</button>
+          <button class="btn-preset" data-view="booth:foundations" style="border-color:#00f0ff;">01 Epistemology</button>
+          <button class="btn-preset" data-view="booth:comparative" style="border-color:#ffc400;">02 Comparative</button>
+          <button class="btn-preset" data-view="booth:science" style="border-color:#b26bff;">03 Science</button>
+          <button class="btn-preset" data-view="booth:praxis" style="border-color:#00ff88;">04 Praxis</button>
+          <button class="btn-preset" data-view="holoscapes" style="border-color:#ff2a9d;">Holo-Scapes</button>
+          <button class="btn-preset" data-view="exhibits">3D Exhibits</button>
+          <button class="btn-preset" data-view="docent">Docent</button>
+          <button class="btn-preset" data-view="vrmenu" style="border-color:#00f0ff;color:#00f0ff;">&#9776; Menu [M]</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Welcome & Epistemic Charter Modal -->
+  <div id="instructions-modal">
+    <div class="modal-kicker">GOOD FAITH PARADIGM &bull; SPATIAL XR PRESENTATION</div>
+    <h2>THE PHYSICS OF THEOPHANY (RIGOROUS EDITION)</h2>
+    <p>
+      An interactive <strong>WebXR Spatial Observatory</strong> uniting <em>The Physics of Theophany</em>, <em>Theophany &amp; Specified Complexity</em>, and <em>Cognitive Renewal</em>—29 rigorously audited slides, 4 interactive 3D exhibits, plus <strong>6 Holographic Pop-Up &amp; Full-Immersion 360° VR Scapes</strong> reconstructed from the visual deck and video.
+    </p>
+
+    <div class="audit-strip">
+      <div class="audit-chip"><span>Logic</span><strong>D+ &rarr; A-</strong></div>
+      <div class="audit-chip"><span>Physics &amp; Bio</span><strong>D &rarr; A-</strong></div>
+      <div class="audit-chip"><span>Sources</span><strong>C- &rarr; A-</strong></div>
+      <div class="audit-chip"><span>Cohesion &amp; Ethics</span><strong>B &rarr; A+</strong></div>
+    </div>
+
+    <div class="instructions-grid">
+      <div class="inst-card">
+        <h4><i class="fas fa-vr-cardboard"></i> WebXR Mode (Quest / Vision Pro / PC VR)</h4>
+        <ul>
+          <li><strong>Enter VR:</strong> Click <strong>ENTER VR</strong> at bottom center.</li>
+          <li><strong>Locomotion:</strong> Left stick walks; right stick snap-turns; point &amp; trigger to interact.</li>
+          <li><strong>Wrist Command Deck:</strong> Left-hand 12-button console for slides, narration, view mode, docent, and instant teleport.</li>
+          <li><strong>Floating 3D Menu:</strong> Click <code>&#9776; MENU</code> on wrist, left-stick click, or press <kbd>M</kbd>.</li>
+        </ul>
+      </div>
+      <div class="inst-card">
+        <h4><i class="fas fa-desktop"></i> Desktop Controls</h4>
+        <ul>
+          <li><strong>Direct Click or Walk:</strong> Click any 3D booth button or exhibit directly; click <strong>Walk Mode</strong> (or drag) to look around with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>.</li>
+          <li><strong>Booth Hotkeys:</strong> <kbd>Z</kbd>/<kbd>C</kbd> Prev/Next, <kbd>X</kbd> Narrate, <kbd>B</kbd> Cycle View (<code>SLIDE</code> / <code>AUDIT</code> / <code>SOURCES</code>), <kbd>R</kbd> 2D Reader.</li>
+          <li><strong>Docent Lux:</strong> Press <kbd>T</kbd> for a guided tour or <kbd>H</kbd> to explain the nearest booth or 3D exhibit.</li>
+          <li><strong>Holo-Scapes &amp; Full VR:</strong> Press <kbd>G</kbd> or click any glowing pedestal to unfurl a <strong>3D Holographic Pop-Up</strong> or enter <strong>Full 360° VR Immersion</strong> (<kbd>Esc</kbd> exits).</li>
+          <li><strong>Instant Jump:</strong> Use the bottom-right zone bar anytime.</li>
+        </ul>
+      </div>
+    </div>
+
+    <button id="btn-start-observatory" class="btn-start">
+      <i class="fas fa-play"></i> ENTER THEOPHANY XR OBSERVATORY
+    </button>
+  </div>
+
+  <!-- Application Bootstrap -->
+  <script type="module" src="js/main.js?v=2.1"></script>
+</body>
+</html>
