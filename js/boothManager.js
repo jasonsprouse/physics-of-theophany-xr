@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BOOTH_DEFS } from './boothData.js';
+import { BOOTH_DEFS } from './boothData.js?v=2.3';
 
 const pad2 = (n) => String(n).padStart(2, '0');
 const hexCss = (hex) => '#' + hex.toString(16).padStart(6, '0');

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { STOPS, TOUR_ORDER, EXHIBIT_ORDER, GREETING, NOTHING_NEARBY } from './docentScript.js';
+import { STOPS, TOUR_ORDER, EXHIBIT_ORDER, GREETING, NOTHING_NEARBY } from './docentScript.js?v=2.3';
 
 const angleDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 

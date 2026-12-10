@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { VRButton } from 'three/addons/webxr/VRButton.js';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
-import { AudioManager } from './audioManager.js';
-import { ObservatoryScene } from './observatoryScene.js';
-import { BOOTH_DEFS } from './boothData.js';
-import { BoothManager } from './boothManager.js';
-import { ExhibitPavilion } from './exhibitPavilion.js';
-import { HoloScapeManager, HOLO_SCAPES, render2DHoloScape } from './holoScapes.js';
-import { DocentNPC } from './docentNPC.js';
-import { XRControllerManager } from './xrController.js';
+import { AudioManager } from './audioManager.js?v=2.3';
+import { ObservatoryScene } from './observatoryScene.js?v=2.3';
+import { BOOTH_DEFS } from './boothData.js?v=2.3';
+import { BoothManager } from './boothManager.js?v=2.3';
+import { ExhibitPavilion } from './exhibitPavilion.js?v=2.3';
+import { HoloScapeManager, HOLO_SCAPES, render2DHoloScape } from './holoScapes.js?v=2.3';
+import { DocentNPC } from './docentNPC.js?v=2.3';
+import { XRControllerManager } from './xrController.js?v=2.3';
 
 function escapeHtml(str) {
   return String(str || '')
